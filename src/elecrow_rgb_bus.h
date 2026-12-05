@@ -48,8 +48,9 @@ public:
     cfg.data_width = 16;
     cfg.bits_per_pixel = 16;
     cfg.num_fbs = 2;
-    // Elecrow transfers 20 RGB565 lines per internal DMA buffer.
-    cfg.bounce_buffer_size_px = width * 20;
+    // Scan out directly from PSRAM. This avoids refilling SRAM bounce
+    // buffers from the DMA EOF and VSYNC interrupts on this board.
+    cfg.bounce_buffer_size_px = 0;
     cfg.dma_burst_size = 64;
     cfg.flags.fb_in_psram = true;
     cfg.hsync_gpio_num = pins.pin_hsync;
@@ -90,9 +91,8 @@ public:
 
   bool present() {
     if (!scanout) return false;
-    // The driver latches the next PSRAM buffer after filling the last
-    // bounce buffer. Wait for completed copies, since VSYNC alone can fire
-    // even when an underrun interrupted a frame.
+    // DMA can have prefetched the previous framebuffer link. Allow two
+    // completed frames before recycling the old scanout buffer.
     if (submitted && uint32_t(completedFrames - lastSubmit) < 2) return false;
     auto* out = static_cast<uint16_t*>(screens[next]);
     // LovyanGFX renders its 16-bit framebuffer in bus byte order. ESP-IDF
