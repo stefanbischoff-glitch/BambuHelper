@@ -21,7 +21,7 @@ class ElecrowRgbBus : public lgfx::Bus_RGB {
   static bool IRAM_ATTR onVsync(esp_lcd_panel_handle_t,
                                 const esp_lcd_rgb_panel_event_data_t*, void* context) {
     auto* bus = static_cast<ElecrowRgbBus*>(context);
-    ++bus->vsyncCount;
+    bus->vsyncCount = bus->vsyncCount + 1;
     return false;
   }
 

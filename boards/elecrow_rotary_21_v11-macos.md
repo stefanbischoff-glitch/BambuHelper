@@ -5,7 +5,7 @@ Diese Firmware ist für das runde ELECROW CrowPanel 2.1 V1.1 mit 480 × 480 Pixe
 ## Laufende Installation aktualisieren und WLAN-Daten behalten
 
 1. Entpacke das Artefakt und öffne die IP-Adresse deines CrowPanels im Browser.
-2. Öffne **Firmware update** und wähle `BambuHelper-ELECROW-Rotary-2.1-V1.1-ota.bin`. Bestätige mit **Upload firmware**. Die OTA-Datei wird in den zweiten App-Slot geschrieben. Das WLAN und die Druckereinstellungen liegen in einer separaten Partition und bleiben gespeichert.
+2. Öffne **Firmware update** und wähle `BambuHelper-elecrow_rotary_21_v11-ota.bin`. Bestätige mit **Upload firmware**. Die OTA-Datei wird in den zweiten App-Slot geschrieben. Das WLAN und die Druckereinstellungen liegen in einer separaten Partition und bleiben gespeichert.
 3. Warte auf den automatischen Neustart und öffne die Weboberfläche erneut. Prüfe danach, ob der P1S verbunden ist und die Schrift auch beim Wechsel der Anzeige ruhig bleibt.
 
 Verwende die Full-BIN für eine Erstinstallation oder Wiederherstellung per USB. Das Flashen der vollständigen Datei ab `0x0` überschreibt auch die Einstellungen. Falls du die bisherige Installation sichern möchtest, folge dem optionalen Sicherungsschritt unten.
