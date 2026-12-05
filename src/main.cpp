@@ -389,11 +389,13 @@ uint8_t amsDetailUnitIndex() { return amsDetailUnit; }
 static const uint32_t AMS_DETAIL_MS = 30000;
 static uint32_t amsDetailUntilMs = 0;
 
-static bool amsDetailValid() {
+static bool amsDetailUnitValid(uint8_t unit) {
   if (displayedPrinterOff()) return false;   // only stale AMS data behind the overlay
   const AmsState& a = displayedPrinter().state.ams;
-  return a.present && amsDetailUnit < a.trayUnitCount && a.units[amsDetailUnit].present;
+  return a.present && unit < AMS_TRAY_UNITS && unit < a.trayUnitCount && a.units[unit].present;
 }
+
+static bool amsDetailValid() { return amsDetailUnitValid(amsDetailUnit); }
 
 static bool amsDetailExpired() { return (long)(millis() - amsDetailUntilMs) >= 0; }
 
@@ -694,6 +696,56 @@ static bool doubleTapArmedForSlot(uint8_t slot) {
     default:      return false;
   }
 }
+
+#if defined(BOARD_IS_ELECROW_ROTARY_21)
+static void handleElecrowPageRotation() {
+  const int steps = elecrowTakeSteps();
+  if (steps == 0 || pcPendingClicks || isBoardButtonHeld() || isButtonHeld()) return;
+
+  const ScreenState current = getScreenState();
+  const bool clockOpen = manualClockShown();
+  if (isNightBlackout() || (isSleepStickyScreen(current) && !clockOpen)) {
+    doTapActions();
+    return;
+  }
+
+  const bool amsOpen = current == SCREEN_AMS_DETAIL;
+  const ScreenState status = (amsOpen || clockOpen) ? overlayPrior : current;
+  const bool supportsAms = status == SCREEN_IDLE || status == SCREEN_PRINTING ||
+                           status == SCREEN_FINISHED;
+  if (!supportsAms && status != SCREEN_SPLIT) return;
+
+  uint8_t amsUnit = AMS_TRAY_UNITS;
+  if (supportsAms) {
+    const auto& ams = displayedPrinter().state.ams;
+    const uint8_t feedingUnit = ams.activeTray / AMS_TRAYS_PER_UNIT;
+    if (amsDetailUnitValid(feedingUnit)) {
+      amsUnit = feedingUnit;
+    } else {
+      for (uint8_t unit = 0; unit < ams.trayUnitCount && unit < AMS_TRAY_UNITS; ++unit) {
+        if (amsDetailUnitValid(unit)) {
+          amsUnit = unit;
+          break;
+        }
+      }
+    }
+  }
+
+  // Clockwise is negative in the Elecrow quadrature decoder. Cycle through
+  // status, AMS detail (when available), and clock in that order.
+  const ScreenState pages[] = {status, amsUnit < AMS_TRAY_UNITS ? SCREEN_AMS_DETAIL : SCREEN_CLOCK,
+                              SCREEN_CLOCK};
+  const int count = amsUnit < AMS_TRAY_UNITS ? 3 : 2;
+  const int page = clockOpen ? count - 1 : (amsOpen && count == 3 ? 1 : 0);
+  const ScreenState next = pages[(page - steps % count + count) % count];
+  if (next == current) return;
+
+  if (clockOpen) closeManualClock();
+  if (amsOpen) closeAmsDetail();
+  if (next == SCREEN_AMS_DETAIL) openAmsDetail(amsUnit);
+  if (next == SCREEN_CLOCK) openManualClock();
+}
+#endif
 
 static void runDoubleTap(uint8_t slot) {
   switch (dispSettings.gestDouble) {
@@ -1957,11 +2009,7 @@ void loop() {
   handleBoardPowerOff();
   handleWakeButton();
 #if defined(BOARD_IS_ELECROW_ROTARY_21)
-  const int steps = elecrowTakeSteps();
-  if (steps != 0 && !isNightBlackout() && !isSleepStickyScreen(getScreenState())) {
-    brightness = constrain(static_cast<int>(brightness) - steps * 12, 12, 255);
-    setBacklight(getEffectiveBrightness());
-  }
+  handleElecrowPageRotation();
 #endif
 
   if (isWiFiConnected() && !isAPMode()) {

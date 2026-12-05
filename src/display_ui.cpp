@@ -5961,21 +5961,22 @@ static const int16_t AMSD_SWATCH = 40;
 static uint32_t amsMix(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
 
 static void drawAmsDetailRow(const AmsTray& t, bool active, const char* slot,
-                             int16_t y, int16_t h, int16_t W) {
+                             int16_t left, int16_t y, int16_t h, int16_t W) {
   const uint16_t bg = dispSettings.bgColor;
-  tft.fillRect(0, y, W, h, bg);
+  tft.fillRect(left, y, W, h, bg);
   const int16_t pad = 8;
+  const int16_t x = left + pad;
   const int16_t sw = (h - 8 < AMSD_SWATCH) ? h - 8 : AMSD_SWATCH;  // swatch side
   const int16_t sy = y + (h - sw) / 2;
   if (t.present) {
-    tft.fillRoundRect(pad, sy, sw, sw, 4, t.colorRgb565);
-    tft.drawRoundRect(pad, sy, sw, sw, 4, CLR_TEXT_DIM);  // dark spools on a dark bg
+    tft.fillRoundRect(x, sy, sw, sw, 4, t.colorRgb565);
+    tft.drawRoundRect(x, sy, sw, sw, 4, CLR_TEXT_DIM);  // dark spools on a dark bg
   } else {
-    tft.drawRoundRect(pad, sy, sw, sw, 4, CLR_TEXT_DIM);
+    tft.drawRoundRect(x, sy, sw, sw, 4, CLR_TEXT_DIM);
   }
   if (active) {
-    tft.drawRoundRect(pad - 3, sy - 3, sw + 6, sw + 6, 6, CLR_TEXT);
-    tft.drawRoundRect(pad - 2, sy - 2, sw + 4, sw + 4, 5, CLR_TEXT);
+    tft.drawRoundRect(x - 3, sy - 3, sw + 6, sw + 6, 6, CLR_TEXT);
+    tft.drawRoundRect(x - 2, sy - 2, sw + 4, sw + 4, 5, CLR_TEXT);
   }
 
   // Amount on the right: % big, grams small underneath when the spool has a weight.
@@ -5992,18 +5993,18 @@ static void drawAmsDetailRow(const AmsTray& t, bool active, const char* slot,
   int16_t amountW = tft.textWidth("100%");
   tft.setTextColor(CLR_TEXT, bg);
   tft.setTextDatum(grams[0] ? BR_DATUM : MR_DATUM);
-  tft.drawString(pct, W - pad, grams[0] ? cy + 1 : cy);
+  tft.drawString(pct, left + W - pad, grams[0] ? cy + 1 : cy);
   setFont(tft, AMSD_F_SUB);
   if (tft.textWidth("1000g") > amountW) amountW = tft.textWidth("1000g");
   if (grams[0]) {
     tft.setTextDatum(TR_DATUM);
     tft.setTextColor(CLR_TEXT_DIM, bg);
-    tft.drawString(grams, W - pad, cy + 2);
+    tft.drawString(grams, left + W - pad, cy + 2);
   }
 
   // Type, full name, between swatch and amount.
-  const int16_t tx = pad + sw + 10;
-  const int16_t tw = W - pad - amountW - 8 - tx;
+  const int16_t tx = x + sw + 10;
+  const int16_t tw = W - pad - amountW - 8 - (tx - left);
   char buf[24];
   setFont(tft, AMSD_F_MAIN);
   tft.setTextDatum(ML_DATUM);
@@ -6030,7 +6031,14 @@ static void drawAmsDetail() {
   uint8_t tc = u.trayCount ? u.trayCount : AMS_TRAYS_PER_UNIT;
   if (tc > AMS_TRAYS_PER_UNIT) tc = AMS_TRAYS_PER_UNIT;
 
+  // Fit the detail page inside the visible circle on the Elecrow panel.
+#if defined(BOARD_IS_ELECROW_ROTARY_21)
+  const int16_t W = uiW() * 7 / 10, H = uiH() * 7 / 10;
+  const int16_t left = (uiW() - W) / 2, top = (uiH() - H) / 2;
+#else
   const int16_t W = uiW(), H = uiH();
+  constexpr int16_t left = 0, top = 0;
+#endif
   const uint16_t bg = dispSettings.bgColor;
   setFont(tft, AMSD_F_MAIN);
   const int16_t bodyH = (int16_t)tft.fontHeight();
@@ -6048,7 +6056,7 @@ static void drawAmsDetail() {
     setFont(tft, AMSD_F_SUB);
     tft.setTextDatum(BC_DATUM);
     tft.setTextColor(CLR_TEXT_DIM, bg);
-    tft.drawString("Tap to close", W / 2, H - 2);
+    tft.drawString("Tap to close", left + W / 2, top + H - 2);
     markFrameDirty();
   }
 
@@ -6058,15 +6066,15 @@ static void drawAmsDetail() {
   hh = amsMix(hh, (uint32_t)drying << 16 | ui);
   if (full || hh != prevHdr) {
     prevHdr = hh;
-    tft.fillRect(0, 0, W, hdrH, bg);
+    tft.fillRect(left, top, W, hdrH, bg);
     char label[64];
     if (!formatAmsSplitLabel(label, sizeof(label), a, ui))
       formatAmsLetterLabel(label, sizeof(label), ui);
-    const int16_t y = 5 + bodyH / 2;
+    const int16_t y = top + 5 + bodyH / 2;
     setFont(tft, AMSD_F_MAIN);
     tft.setTextDatum(ML_DATUM);
     tft.setTextColor(CLR_TEXT, bg);
-    tft.drawString(label, 8, y);
+    tft.drawString(label, left + 8, y);
 
     char hum[12], tmp[10];
     if (u.humidityRaw > 0) snprintf(hum, sizeof(hum), "RH %u%%", u.humidityRaw);
@@ -6074,7 +6082,7 @@ static void drawAmsDetail() {
     snprintf(tmp, sizeof(tmp), "%d", (int)(u.temp + (u.temp >= 0 ? 0.5f : -0.5f)));
     tft.setTextDatum(MR_DATUM);
     tft.setTextColor(amsHumidityColor(u.humidityRaw, u.humidity, true), bg);
-    int16_t x = W - 8;
+    int16_t x = left + W - 8;
     tft.drawString(hum, x, y);
     x -= tft.textWidth(hum) + 14;
     // Temperature with a drawn degree mark, as drawCelsiusUnit() does.
@@ -6091,9 +6099,9 @@ static void drawAmsDetail() {
       setFont(tft, AMSD_F_SUB);
       tft.setTextDatum(ML_DATUM);
       tft.setTextColor(CLR_ORANGE, bg);
-      tft.drawString(dry, 8, bodyH + 10 + smallH / 2);
+      tft.drawString(dry, left + 8, top + bodyH + 10 + smallH / 2);
     }
-    tft.drawFastHLine(8, hdrH - 1, W - 16, CLR_TEXT_DIM);
+    tft.drawFastHLine(left + 8, top + hdrH - 1, W - 16, CLR_TEXT_DIM);
     markFrameDirty();
   }
 
@@ -6113,7 +6121,7 @@ static void drawAmsDetail() {
     char slot[8];
     if (amsUnitIsSplit(a, ui)) snprintf(slot, sizeof(slot), "%u", (unsigned)(u.trayBase + t + 1));
     else                       snprintf(slot, sizeof(slot), "%c%u", 'A' + ui, (unsigned)(t + 1));
-    drawAmsDetailRow(tr, active, slot, areaY + t * rowH, rowH, W);
+    drawAmsDetailRow(tr, active, slot, left, top + areaY + t * rowH, rowH, W);
     markFrameDirty();
   }
 }
