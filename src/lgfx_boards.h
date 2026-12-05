@@ -1317,21 +1317,18 @@ public:
       bus_cfg.pin_d14 = 47;
       bus_cfg.pin_d15 = 21;
 
-
-      // Leave extra time for the DMA refill and its VSYNC restart while
-      // Wi-Fi is active. The panel porch widths and polarities stay fixed.
+      // Keep the 10 MHz scanout used by the direct-PSRAM build.
       bus_cfg.freq_write = 10000000;
-
 
       bus_cfg.hsync_pulse_width = 4;
       bus_cfg.hsync_back_porch  = 20;
       bus_cfg.hsync_front_porch = 10;
       bus_cfg.vsync_pulse_width = 4;
-      bus_cfg.vsync_back_porch  = 20;
+      // The SDK restarts RGB DMA at VSYNC. Extend the blank interval
+      // after the sync pulse so a late ISR can finish before active pixels.
+      bus_cfg.vsync_back_porch  = 60;
       bus_cfg.vsync_front_porch = 10;
       bus_cfg.pclk_active_neg   = 0;
-
-
 
       bus_cfg.hsync_polarity    = 1;
       bus_cfg.vsync_polarity    = 1;
