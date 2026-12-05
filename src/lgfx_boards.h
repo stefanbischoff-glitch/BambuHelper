@@ -1297,22 +1297,24 @@ public:
       bus_cfg.pin_henable = 40;
       bus_cfg.pin_pclk    = 41;
 
-      bus_cfg.pin_d0  =  5;
-      bus_cfg.pin_d1  = 45;
-      bus_cfg.pin_d2  = 48;
-      bus_cfg.pin_d3  = 47;
-      bus_cfg.pin_d4  = 21;
+      // Elecrow's demo swaps red and blue in each pixel. Cross those two
+      // five-bit groups on the RGB bus to keep the framebuffer in RGB565.
+      bus_cfg.pin_d0  = 46;
+      bus_cfg.pin_d1  =  3;
+      bus_cfg.pin_d2  =  8;
+      bus_cfg.pin_d3  = 18;
+      bus_cfg.pin_d4  = 17;
       bus_cfg.pin_d5  = 14;
       bus_cfg.pin_d6  = 13;
       bus_cfg.pin_d7  = 12;
       bus_cfg.pin_d8  = 11;
       bus_cfg.pin_d9  = 10;
       bus_cfg.pin_d10 =  9;
-      bus_cfg.pin_d11 = 46;
-      bus_cfg.pin_d12 =  3;
-      bus_cfg.pin_d13 =  8;
-      bus_cfg.pin_d14 = 18;
-      bus_cfg.pin_d15 = 17;
+      bus_cfg.pin_d11 =  5;
+      bus_cfg.pin_d12 = 45;
+      bus_cfg.pin_d13 = 48;
+      bus_cfg.pin_d14 = 47;
+      bus_cfg.pin_d15 = 21;
 
 
       bus_cfg.freq_write = 12000000;
