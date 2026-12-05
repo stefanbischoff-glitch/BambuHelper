@@ -1317,15 +1317,14 @@ public:
       bus_cfg.pin_d14 = 47;
       bus_cfg.pin_d15 = 21;
 
-      // Keep the 10 MHz scanout used by the direct-PSRAM build.
+      // Keep the 10 MHz scanout used during display testing.
       bus_cfg.freq_write = 10000000;
 
       bus_cfg.hsync_pulse_width = 4;
       bus_cfg.hsync_back_porch  = 20;
       bus_cfg.hsync_front_porch = 10;
       bus_cfg.vsync_pulse_width = 4;
-      // The SDK restarts RGB DMA at VSYNC. Extend the blank interval
-      // after the sync pulse so a late ISR can finish before active pixels.
+      // Leave room for an underrun recovery before active pixels begin.
       bus_cfg.vsync_back_porch  = 60;
       bus_cfg.vsync_front_porch = 10;
       bus_cfg.pclk_active_neg   = 0;
