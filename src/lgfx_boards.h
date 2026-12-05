@@ -1318,7 +1318,9 @@ public:
       bus_cfg.pin_d15 = 21;
 
 
-      bus_cfg.freq_write = 12000000;
+      // Leave extra time for the DMA refill and its VSYNC restart while
+      // Wi-Fi is active. The panel porch widths and polarities stay fixed.
+      bus_cfg.freq_write = 10000000;
 
 
       bus_cfg.hsync_pulse_width = 4;

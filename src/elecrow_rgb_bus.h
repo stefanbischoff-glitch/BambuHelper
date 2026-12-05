@@ -14,14 +14,14 @@ class ElecrowRgbBus : public lgfx::Bus_RGB {
   uint16_t* render = nullptr;
   void* screens[2] = {};
   uint8_t next = 1;
-  volatile uint32_t vsyncCount = 0;
+  volatile uint32_t completedFrames = 0;
   uint32_t lastSubmit = 0;
   bool submitted = false;
 
-  static bool IRAM_ATTR onVsync(esp_lcd_panel_handle_t,
+  static bool IRAM_ATTR onFrameComplete(esp_lcd_panel_handle_t,
                                 const esp_lcd_rgb_panel_event_data_t*, void* context) {
     auto* bus = static_cast<ElecrowRgbBus*>(context);
-    bus->vsyncCount = bus->vsyncCount + 1;
+    bus->completedFrames = bus->completedFrames + 1;
     return false;
   }
 
@@ -63,7 +63,7 @@ public:
         pixelCount, sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     esp_err_t err = render ? esp_lcd_new_rgb_panel(&cfg, &scanout) : ESP_ERR_NO_MEM;
     esp_lcd_rgb_panel_event_callbacks_t callbacks = {};
-    callbacks.on_vsync = onVsync;
+    callbacks.on_frame_buf_complete = onFrameComplete;
     if (err == ESP_OK) err = esp_lcd_rgb_panel_get_frame_buffer(scanout, 2, &screens[0], &screens[1]);
     if (err == ESP_OK) err = esp_lcd_rgb_panel_register_event_callbacks(scanout, &callbacks, this);
     if (err == ESP_OK) err = esp_lcd_panel_reset(scanout);
@@ -80,7 +80,7 @@ public:
     heap_caps_free(render);
     render = nullptr;
     next = 1;
-    vsyncCount = 0;
+    completedFrames = 0;
     submitted = false;
   }
 
@@ -90,15 +90,16 @@ public:
 
   bool present() {
     if (!scanout) return false;
-    // Bounce-buffer prefetch can cross VSYNC. Wait two boundaries before
-    // rewriting the old scanout buffer, even if a submission just missed one.
-    if (submitted && uint32_t(vsyncCount - lastSubmit) < 2) return false;
+    // The driver latches the next PSRAM buffer after filling the last
+    // bounce buffer. Wait for completed copies, since VSYNC alone can fire
+    // even when an underrun interrupted a frame.
+    if (submitted && uint32_t(completedFrames - lastSubmit) < 2) return false;
     auto* out = static_cast<uint16_t*>(screens[next]);
     // LovyanGFX renders its 16-bit framebuffer in bus byte order. ESP-IDF
     // expects native little-endian RGB565; the GPIO map handles R/B order.
     for (size_t i = 0; i < pixelCount; ++i) out[i] = __builtin_bswap16(render[i]);
     if (esp_lcd_panel_draw_bitmap(scanout, 0, 0, width, height, out) != ESP_OK) return false;
-    lastSubmit = vsyncCount;
+    lastSubmit = completedFrames;
     submitted = true;
     next ^= 1;
     return true;

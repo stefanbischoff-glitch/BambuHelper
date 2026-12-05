@@ -176,11 +176,12 @@ static const int16_t FRAME_W = LY_W, FRAME_H = LY_H;
 #if PANEL_HAS_FRAME_SPRITE || defined(BOARD_IS_ELECROW_ROTARY_21)
 // Dirty flag: start true so the very first flushFrame() pushes the cleared
 // sprite + splash. Redraw sites call markFrameDirty() to request another
-// push. A keepalive in flushFrame() also forces one push every
-// FRAME_KEEPALIVE_MS as a safety net against missed dirty marks.
+// push. The streamed panels also get a keepalive for missed dirty marks.
 static bool g_frame_dirty = true;
+#if PANEL_HAS_FRAME_SPRITE
 static unsigned long g_last_flush_ms = 0;
 static const unsigned long FRAME_KEEPALIVE_MS = 500;
+#endif
 #endif
 
 void markFrameDirty() {
@@ -193,10 +194,13 @@ void flushFrame() {
 #if PANEL_HAS_FRAME_SPRITE || defined(BOARD_IS_ELECROW_ROTARY_21)
 #if PANEL_HAS_FRAME_SPRITE
   if (!_frame_sprite.getBuffer()) return;
-#endif
   unsigned long now = millis();
   bool keepalive_due = (now - g_last_flush_ms) >= FRAME_KEEPALIVE_MS;
   if (!g_frame_dirty && !keepalive_due) return;
+#else
+  // RGB scanout continuously refreshes the current frame on its own.
+  if (!g_frame_dirty) return;
+#endif
 #if PANEL_REQUIRES_AXS_FRAME_SPRITE
   if (!g_axs_panel) return;
   g_axs_panel->pushRawPixels(
@@ -209,7 +213,9 @@ void flushFrame() {
   if (!_tft_instance.present()) return;
 #endif
   g_frame_dirty = false;
+#if PANEL_HAS_FRAME_SPRITE
   g_last_flush_ms = now;
+#endif
 #endif
 }
 
