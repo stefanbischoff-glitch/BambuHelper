@@ -24,16 +24,18 @@ jobs:
       - run: pip install platformio==6.1.19
       - run: pio run -e elecrow_rotary_21_v11
       - run: python tools/ci_slot_check.py elecrow_rotary_21_v11
-      - name: Assemble Full BIN
+      - name: Assemble Full BIN and OTA image
         run: |
           python merge_bins.py --board elecrow_rotary_21_v11 --full
           cp firmware/*/BambuHelper-elecrow_rotary_21_v11-*-Full.bin BambuHelper-ELECROW-Rotary-2.1-V1.1-Full.bin
-          sha256sum BambuHelper-ELECROW-Rotary-2.1-V1.1-Full.bin > SHA256SUMS.txt
+          cp .pio/build/elecrow_rotary_21_v11/firmware.bin BambuHelper-ELECROW-Rotary-2.1-V1.1-ota.bin
+          sha256sum BambuHelper-ELECROW-Rotary-2.1-V1.1-{Full,ota}.bin > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: BambuHelper-ELECROW-Rotary-2.1-V1.1
           path: |
             BambuHelper-ELECROW-Rotary-2.1-V1.1-Full.bin
+            BambuHelper-ELECROW-Rotary-2.1-V1.1-ota.bin
             SHA256SUMS.txt
             boards/elecrow_rotary_21_v11-macos.md
           if-no-files-found: error

@@ -33,7 +33,7 @@
 #ifdef ENABLE_OTA_AUTO
 #include <HTTPUpdate.h>
 #include <WiFiClientSecure.h>
-extern const uint8_t rootca_crt_bundle_start[] asm("_binary_x509_crt_bundle_start");
+#include "tls_ca_bundle.h"
 #endif
 
 // Global WebServer instance. Defined here, referenced from src/web_template.cpp
@@ -2511,7 +2511,7 @@ static void otaAutoTaskFn(void* param) {
   disableCore0WDT();
 
   WiFiClientSecure client;
-  client.setCACertBundle(rootca_crt_bundle_start);
+  setPlatformCaBundle(client);
 
   httpUpdate.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
   httpUpdate.onProgress([](int cur, int total) {

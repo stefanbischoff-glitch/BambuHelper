@@ -9,7 +9,7 @@
 #include <mbedtls/base64.h>
 
 // CA certificate bundle (shared with MQTT — linked from platformio build)
-extern const uint8_t rootca_crt_bundle_start[] asm("_binary_x509_crt_bundle_start");
+#include "tls_ca_bundle.h"
 
 // ---------------------------------------------------------------------------
 //  Region-aware URL helpers
@@ -97,7 +97,7 @@ static int httpsRequest(const char* method, const char* url,
                                   // single-threaded web server down with it
 
   // First attempt: proper CA verification
-  tls->setCACertBundle(rootca_crt_bundle_start);
+  setPlatformCaBundle(*tls);
   int httpCode = httpsRequestWith(*tls, method, url, body, authToken, response, cookie);
 
   if (httpCode == -1) {
@@ -244,7 +244,7 @@ bool cloudFetchPlateThumbUrl(const char* token, CloudRegion region, const char* 
   WiFiClientSecure tls;
   tls.setTimeout(10);
   tls.setHandshakeTimeout(10);
-  tls.setCACertBundle(rootca_crt_bundle_start);     // fail closed: no insecure retry with a Bearer
+  setPlatformCaBundle(tls);     // fail closed: no insecure retry with a Bearer
   HTTPClient http;
   if (!http.begin(tls, api)) return false;
   http.setTimeout(10000);
@@ -287,7 +287,7 @@ bool cloudDownload(const char* url, uint8_t* buf, size_t cap, size_t* len) {
   WiFiClientSecure tls;
   tls.setTimeout(10);
   tls.setHandshakeTimeout(10);
-  tls.setCACertBundle(rootca_crt_bundle_start);
+  setPlatformCaBundle(tls);
   HTTPClient http;
   if (!http.begin(tls, url)) return false;
   http.setTimeout(10000);
@@ -298,7 +298,7 @@ bool cloudDownload(const char* url, uint8_t* buf, size_t cap, size_t* len) {
     http.end();
     return false;
   }
-  WiFiClient* s = http.getStreamPtr();
+  auto* s = http.getStreamPtr();
   size_t got = 0;
   unsigned long last = millis();
   while (got < (size_t)size && http.connected() && millis() - last < 10000) {
