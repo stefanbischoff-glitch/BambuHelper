@@ -26,6 +26,7 @@
 #include "portal_auth.h"
 #include "touch_zones.h"
 #include <WebServer.h>
+#include <WiFi.h>
 #include <ArduinoJson.h>
 #include <Update.h>
 #include "esp_ota_ops.h"
