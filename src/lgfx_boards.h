@@ -1211,7 +1211,7 @@ static LGFX_WS28C _tft_instance;
 
 #elif defined(BOARD_IS_ELECROW_ROTARY_21)
 #include <lgfx/v1/platforms/esp32s3/Panel_RGB.hpp>
-#include <lgfx/v1/platforms/esp32s3/Bus_RGB.hpp>
+#include "elecrow_rgb_bus.h"
 
 // ST7701 type 5 sequence and RGB timings from Elecrow's RotaryScreen_2_1 demo.
 class Panel_ST7701_ElecrowRotary : public lgfx::Panel_ST7701_Base {
@@ -1264,8 +1264,10 @@ protected:
 
 class LGFX_ElecrowRotary : public lgfx::LGFX_Device {
   Panel_ST7701_ElecrowRotary _panel;
-  lgfx::Bus_RGB      _bus;
+  ElecrowRgbBus _bus;
 public:
+  bool present() { return _bus.present(); }
+
   LGFX_ElecrowRotary() {
     {
       auto cfg = _panel.config();
@@ -1285,7 +1287,6 @@ public:
       detail.pin_cs    = 16;
       detail.pin_sclk  = 2;
       detail.pin_mosi  = 1;
-      detail.use_psram = 1;
       _panel.config_detail(detail);
     }
     {

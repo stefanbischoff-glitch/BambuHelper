@@ -23,7 +23,7 @@ static uint8_t attachedDrv  = LED_DRV_SINGLE;
 // a preview without the pins moving, and the teardown has to park them the way
 // they were wired, not the way the form now says.
 static bool    attachedAnode = false;
-#if HAS_LED_PIXEL
+#if HAS_LED_PIXEL && ESP_ARDUINO_VERSION_MAJOR < 3
 static rmt_obj_t* pixelRmt  = NULL;
 #endif
 
@@ -496,7 +496,9 @@ static void pixelWrite(uint8_t r, uint8_t g, uint8_t b) {
   (void)r; (void)g; (void)b;
   return;
 #else
+#if ESP_ARDUINO_VERSION_MAJOR < 3
   if (!pixelRmt) return;
+#endif
   rmt_data_t bits[24];
   const uint8_t ch[3] = { g, r, b };
   uint8_t i = 0;
@@ -510,12 +512,42 @@ static void pixelWrite(uint8_t r, uint8_t g, uint8_t b) {
       i++;
     }
   }
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  rmtWrite(attachedPin, bits, 24, 10);
+#else
   rmtWriteBlocking(pixelRmt, bits, 24);
+#endif
 #endif
 }
 
 // The single choke point for everything that reaches the hardware. duty is the
 // intensity envelope, rgb the colour it is painted in (ignored in single mode).
+static void writePwm(uint8_t channel, uint8_t duty) {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcWriteChannel(channel, duty);
+#else
+  ledcWrite(channel, duty);
+#endif
+}
+
+static void detachPwm(uint8_t pin) {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcDetach(pin);
+#else
+  ledcDetachPin(pin);
+#endif
+}
+
+static bool attachPwm(uint8_t pin, uint8_t channel) {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  return ledcAttachChannel(pin, LED_PWM_FREQ, LED_PWM_RES, channel);
+#else
+  ledcSetup(channel, LED_PWM_FREQ, LED_PWM_RES);
+  ledcAttachPin(pin, channel);
+  return true;
+#endif
+}
+
 static void writeOut(uint8_t duty, uint32_t rgb) {
   if (attachedPin < 0) return;
   // Display asleep: every write stays dark - unless the user is standing in the
@@ -527,7 +559,7 @@ static void writeOut(uint8_t duty, uint32_t rgb) {
 
   if (attachedDrv == LED_DRV_SINGLE) {
     if ((int32_t)duty == lastPushedOut) return;
-    ledcWrite(LED_PWM_CH, duty);
+    writePwm(LED_PWM_CH, duty);
     lastPushedOut = duty;
     return;
   }
@@ -543,9 +575,9 @@ static void writeOut(uint8_t duty, uint32_t rgb) {
     // Common anode: the shared leg is on 3V3, so the GPIO sinks the current and
     // the duty has to be inverted or the LED reads as a photographic negative.
     const bool inv = activeAnode();
-    ledcWrite(LED_PWM_CH,   inv ? (uint8_t)(255 - r) : r);
-    ledcWrite(LED_PWM_CH_G, inv ? (uint8_t)(255 - g) : g);
-    ledcWrite(LED_PWM_CH_B, inv ? (uint8_t)(255 - b) : b);
+    writePwm(LED_PWM_CH,   inv ? (uint8_t)(255 - r) : r);
+    writePwm(LED_PWM_CH_G, inv ? (uint8_t)(255 - g) : g);
+    writePwm(LED_PWM_CH_B, inv ? (uint8_t)(255 - b) : b);
   } else {
     pixelWrite(r, g, b);
   }
@@ -591,12 +623,12 @@ static void detachAndForceLow() {
   switch (attachedDrv) {
     case LED_DRV_RGB: {
       const bool inv = attachedAnode;
-      ledcWrite(LED_PWM_CH,   inv ? 255 : 0);
-      ledcWrite(LED_PWM_CH_G, inv ? 255 : 0);
-      ledcWrite(LED_PWM_CH_B, inv ? 255 : 0);
-      ledcDetachPin(attachedPin);
-      ledcDetachPin(attachedPinG);
-      ledcDetachPin(attachedPinB);
+      writePwm(LED_PWM_CH,   inv ? 255 : 0);
+      writePwm(LED_PWM_CH_G, inv ? 255 : 0);
+      writePwm(LED_PWM_CH_B, inv ? 255 : 0);
+      detachPwm(attachedPin);
+      detachPwm(attachedPinG);
+      detachPwm(attachedPinB);
       parkPin(attachedPin,  inv);
       parkPin(attachedPinG, inv);
       parkPin(attachedPinB, inv);
@@ -604,14 +636,16 @@ static void detachAndForceLow() {
     }
     case LED_DRV_PIXEL:
       pixelWrite(0, 0, 0);       // blank it before the RMT channel goes away
-#if HAS_LED_PIXEL
+#if HAS_LED_PIXEL && ESP_ARDUINO_VERSION_MAJOR >= 3
+      rmtDeinit(attachedPin);
+#elif HAS_LED_PIXEL
       if (pixelRmt) { rmtDeinit(pixelRmt); pixelRmt = NULL; }
 #endif
       parkPin(attachedPin, false);
       break;
     default:
-      ledcWrite(LED_PWM_CH, 0);
-      ledcDetachPin(attachedPin);
+      writePwm(LED_PWM_CH, 0);
+      detachPwm(attachedPin);
       parkPin(attachedPin, false);
       break;
   }
@@ -629,12 +663,16 @@ static void detachAndForceLow() {
 static bool attachDriver(uint8_t drv, uint8_t pinR, uint8_t pinG, uint8_t pinB) {
   switch (drv) {
     case LED_DRV_RGB:
-      ledcSetup(LED_PWM_CH,   LED_PWM_FREQ, LED_PWM_RES);
-      ledcSetup(LED_PWM_CH_G, LED_PWM_FREQ, LED_PWM_RES);
-      ledcSetup(LED_PWM_CH_B, LED_PWM_FREQ, LED_PWM_RES);
-      ledcAttachPin(pinR, LED_PWM_CH);
-      ledcAttachPin(pinG, LED_PWM_CH_G);
-      ledcAttachPin(pinB, LED_PWM_CH_B);
+      if (!attachPwm(pinR, LED_PWM_CH)) return false;
+      if (!attachPwm(pinG, LED_PWM_CH_G)) {
+        detachPwm(pinR);
+        return false;
+      }
+      if (!attachPwm(pinB, LED_PWM_CH_B)) {
+        detachPwm(pinG);
+        detachPwm(pinR);
+        return false;
+      }
       attachedPinG = (int8_t)pinG;
       attachedPinB = (int8_t)pinB;
       break;
@@ -642,6 +680,9 @@ static bool attachDriver(uint8_t drv, uint8_t pinR, uint8_t pinG, uint8_t pinB) 
     case LED_DRV_PIXEL:
 #if !HAS_LED_PIXEL
       return false;               // driver compiled out on this board
+#elif ESP_ARDUINO_VERSION_MAJOR >= 3
+      if (!rmtInit(pinR, RMT_TX_MODE, RMT_MEM_NUM_BLOCKS_1, 10000000)) return false;
+      break;
 #else
       pixelRmt = rmtInit(pinR, RMT_TX_MODE, RMT_MEM_64);
       if (!pixelRmt) {
@@ -653,8 +694,7 @@ static bool attachDriver(uint8_t drv, uint8_t pinR, uint8_t pinG, uint8_t pinB) 
 #endif
 
     default:
-      ledcSetup(LED_PWM_CH, LED_PWM_FREQ, LED_PWM_RES);
-      ledcAttachPin(pinR, LED_PWM_CH);
+      if (!attachPwm(pinR, LED_PWM_CH)) return false;
       break;
   }
 

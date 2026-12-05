@@ -171,6 +171,9 @@ static const int16_t FRAME_W = 320, FRAME_H = 480;
 static const int16_t FRAME_W = LY_W, FRAME_H = LY_H;
 #endif
 
+#endif
+
+#if PANEL_HAS_FRAME_SPRITE || defined(BOARD_IS_ELECROW_ROTARY_21)
 // Dirty flag: start true so the very first flushFrame() pushes the cleared
 // sprite + splash. Redraw sites call markFrameDirty() to request another
 // push. A keepalive in flushFrame() also forces one push every
@@ -181,14 +184,16 @@ static const unsigned long FRAME_KEEPALIVE_MS = 500;
 #endif
 
 void markFrameDirty() {
-#if PANEL_HAS_FRAME_SPRITE
+#if PANEL_HAS_FRAME_SPRITE || defined(BOARD_IS_ELECROW_ROTARY_21)
   g_frame_dirty = true;
 #endif
 }
 
 void flushFrame() {
+#if PANEL_HAS_FRAME_SPRITE || defined(BOARD_IS_ELECROW_ROTARY_21)
 #if PANEL_HAS_FRAME_SPRITE
   if (!_frame_sprite.getBuffer()) return;
+#endif
   unsigned long now = millis();
   bool keepalive_due = (now - g_last_flush_ms) >= FRAME_KEEPALIVE_MS;
   if (!g_frame_dirty && !keepalive_due) return;
@@ -200,6 +205,8 @@ void flushFrame() {
 #elif PANEL_CO5300_FRAME_SPRITE
   // A starved DMA heap leaves the frame dirty, so the next tick retries.
   if (!_tft_instance.pushFrame(_frame_sprite.getBuffer())) return;
+#elif defined(BOARD_IS_ELECROW_ROTARY_21)
+  if (!_tft_instance.present()) return;
 #endif
   g_frame_dirty = false;
   g_last_flush_ms = now;
