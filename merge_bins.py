@@ -47,6 +47,14 @@ import sys
 
 # Canonical board configurations. board_id must match BOARD_VARIANT used by OTA.
 BOARDS = {
+    'elecrow_rotary_21_v11': {
+        'build_dir': '.pio/build/elecrow_rotary_21_v11',
+        'bootloader_offset': 0x0,
+        'partitions_offset': 0x8000,
+        'firmware_offset': 0x10000,
+        'build_env': 'elecrow_rotary_21_v11',
+        'board_id': 'elecrow_rotary_21_v11',
+    },
     'esp32s3': {
         'build_dir': '.pio/build/esp32s3',
         'bootloader_offset': 0x0,       # ESP32-S3 starts at 0x0
@@ -202,6 +210,7 @@ BOARDS = {
 }
 
 BOARD_ALIASES = {
+    'elecrow_rotary_21_v11': 'elecrow_rotary_21_v11',
     's3': 'esp32s3',
     'esp32s3': 'esp32s3',
     's3round': 'esp32s3_round',

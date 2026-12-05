@@ -1,3 +1,4 @@
+#include "elecrow_rotary.h"
 #include "portal_auth.h"
 #include "display_ui.h"
 #include "display_gauges.h"
@@ -431,6 +432,9 @@ bool isDisplayForceRedraw() { return forceRedraw; }
 //  Init
 // ---------------------------------------------------------------------------
 void initDisplay() {
+#if defined(BOARD_IS_ELECROW_ROTARY_21)
+  elecrowInitPanel();
+#endif
 
 #if defined(BOARD_IS_WS28C)
   // LCD reset, LCD CS and the touch reset all hang off a TCA9554 @0x20 whose

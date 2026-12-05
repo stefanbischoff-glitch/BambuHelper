@@ -1209,6 +1209,138 @@ public:
 };
 static LGFX_WS28C _tft_instance;
 
+#elif defined(BOARD_IS_ELECROW_ROTARY_21)
+#include <lgfx/v1/platforms/esp32s3/Panel_RGB.hpp>
+#include <lgfx/v1/platforms/esp32s3/Bus_RGB.hpp>
+
+// ST7701 type 5 sequence and RGB timings from Elecrow's RotaryScreen_2_1 demo.
+class Panel_ST7701_ElecrowRotary : public lgfx::Panel_ST7701_Base {
+protected:
+  const uint8_t* getInitCommands(uint8_t listno) const override {
+    static constexpr uint8_t commands[] = {
+      0xFF, 5, 0x77, 0x01, 0x00, 0x00, 0x10,
+      0xC0, 2, 0x3B, 0x00,
+      0xC1, 2, 0x0B, 0x02,
+      0xC2, 2, 0x00, 0x02,
+      0xCC, 1, 0x10,
+      0xCD, 1, 0x08,
+      0xB0, 16, 0x02, 0x13, 0x1B, 0x0D, 0x10, 0x05, 0x08, 0x07, 0x07, 0x24, 0x04, 0x11, 0x0E, 0x2C, 0x33, 0x1D,
+      0xB1, 16, 0x05, 0x13, 0x1B, 0x0D, 0x11, 0x05, 0x08, 0x07, 0x07, 0x24, 0x04, 0x11, 0x0E, 0x2C, 0x33, 0x1D,
+      0xFF, 5, 0x77, 0x01, 0x00, 0x00, 0x11,
+      0xB0, 1, 0x5D,
+      0xB1, 1, 0x43,
+      0xB2, 1, 0x81,
+      0xB3, 1, 0x80,
+      0xB5, 1, 0x43,
+      0xB7, 1, 0x85,
+      0xB8, 1, 0x20,
+      0xC1, 1, 0x78,
+      0xC2, 1, 0x78,
+      0xD0, 1, 0x88,
+      0xE0, 3, 0x00, 0x00, 0x02,
+      0xE1, 11, 0x03, 0xA0, 0x00, 0x00, 0x04, 0xA0, 0x00, 0x00, 0x00, 0x20, 0x20,
+      0xE2, 13, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+      0xE3, 4, 0x00, 0x00, 0x11, 0x00,
+      0xE4, 2, 0x22, 0x00,
+      0xE5, 16, 0x05, 0xEC, 0xA0, 0xA0, 0x07, 0xEE, 0xA0, 0xA0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+      0xE6, 4, 0x00, 0x00, 0x11, 0x00,
+      0xE7, 2, 0x22, 0x00,
+      0xE8, 16, 0x06, 0xED, 0xA0, 0xA0, 0x08, 0xEF, 0xA0, 0xA0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+      0xEB, 7, 0x00, 0x00, 0x40, 0x40, 0x00, 0x00, 0x00,
+      0xED, 16, 0xFF, 0xFF, 0xFF, 0xBA, 0x0A, 0xBF, 0x45, 0xFF, 0xFF, 0x54, 0xFB, 0xA0, 0xAB, 0xFF, 0xFF, 0xFF,
+      0xEF, 6, 0x10, 0x0D, 0x04, 0x08, 0x3F, 0x1F,
+      0xFF, 5, 0x77, 0x01, 0x00, 0x00, 0x13,
+      0xEF, 1, 0x08,
+      0xFF, 5, 0x77, 0x01, 0x00, 0x00, 0x00,
+      0x36, 1, 0x08,
+      0x3A, 1, 0x60,
+      0x11, CMD_INIT_DELAY, 100,
+      0x29, CMD_INIT_DELAY, 50,
+      0xFF, 0xFF,
+    };
+    return listno == 0 ? commands : nullptr;
+  }
+};
+
+class LGFX_ElecrowRotary : public lgfx::LGFX_Device {
+  Panel_ST7701_ElecrowRotary _panel;
+  lgfx::Bus_RGB      _bus;
+public:
+  LGFX_ElecrowRotary() {
+    {
+      auto cfg = _panel.config();
+      cfg.memory_width  = 480;
+      cfg.memory_height = 480;
+      cfg.panel_width   = 480;
+      cfg.panel_height  = 480;
+      cfg.offset_x        = 0;
+      cfg.offset_y        = 0;
+      cfg.offset_rotation = 0;
+      cfg.invert          = false;
+      cfg.pin_rst         = -1;
+      _panel.config(cfg);
+    }
+    {
+      auto detail = _panel.config_detail();
+      detail.pin_cs    = 16;
+      detail.pin_sclk  = 2;
+      detail.pin_mosi  = 1;
+      detail.use_psram = 1;
+      _panel.config_detail(detail);
+    }
+    {
+      auto bus_cfg = _bus.config();
+      bus_cfg.panel = &_panel;
+
+      bus_cfg.pin_hsync   = 15;
+      bus_cfg.pin_vsync   = 7;
+      bus_cfg.pin_henable = 40;
+      bus_cfg.pin_pclk    = 41;
+
+      bus_cfg.pin_d0  =  5;
+      bus_cfg.pin_d1  = 45;
+      bus_cfg.pin_d2  = 48;
+      bus_cfg.pin_d3  = 47;
+      bus_cfg.pin_d4  = 21;
+      bus_cfg.pin_d5  = 14;
+      bus_cfg.pin_d6  = 13;
+      bus_cfg.pin_d7  = 12;
+      bus_cfg.pin_d8  = 11;
+      bus_cfg.pin_d9  = 10;
+      bus_cfg.pin_d10 =  9;
+      bus_cfg.pin_d11 = 46;
+      bus_cfg.pin_d12 =  3;
+      bus_cfg.pin_d13 =  8;
+      bus_cfg.pin_d14 = 18;
+      bus_cfg.pin_d15 = 17;
+
+
+      bus_cfg.freq_write = 12000000;
+
+
+      bus_cfg.hsync_pulse_width = 4;
+      bus_cfg.hsync_back_porch  = 20;
+      bus_cfg.hsync_front_porch = 10;
+      bus_cfg.vsync_pulse_width = 4;
+      bus_cfg.vsync_back_porch  = 20;
+      bus_cfg.vsync_front_porch = 10;
+      bus_cfg.pclk_active_neg   = 0;
+
+
+
+      bus_cfg.hsync_polarity    = 1;
+      bus_cfg.vsync_polarity    = 1;
+      bus_cfg.de_idle_high      = 0;
+      bus_cfg.pclk_idle_high    = 0;
+
+      _bus.config(bus_cfg);
+      _panel.setBus(&_bus);
+    }
+    setPanel(&_panel);
+  }
+};
+static LGFX_ElecrowRotary _tft_instance;
+
 #elif defined(BOARD_IS_ES3N28P)
 // --- QD electronic 2.8" IPS ESP32-S3 (ILI9341V 240x320 + FT6336) ------------
 // Issue #125. ILI9341V over plain 4-wire SPI -> native LovyanGFX Panel_ILI9341.

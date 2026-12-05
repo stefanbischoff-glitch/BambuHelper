@@ -1,0 +1,38 @@
+name: Elecrow Rotary 2.1 V1.1
+
+on:
+  push:
+    branches: [dev/elecrow-rotary-21-v11]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install platformio==6.1.19
+      - run: pio run -e elecrow_rotary_21_v11
+      - run: python tools/ci_slot_check.py elecrow_rotary_21_v11
+      - name: Assemble Full BIN
+        run: |
+          python merge_bins.py --board elecrow_rotary_21_v11 --full
+          cp firmware/*/BambuHelper-elecrow_rotary_21_v11-*-Full.bin BambuHelper-ELECROW-Rotary-2.1-V1.1-Full.bin
+          sha256sum BambuHelper-ELECROW-Rotary-2.1-V1.1-Full.bin > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BambuHelper-ELECROW-Rotary-2.1-V1.1
+          path: |
+            BambuHelper-ELECROW-Rotary-2.1-V1.1-Full.bin
+            SHA256SUMS.txt
+          if-no-files-found: error

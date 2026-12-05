@@ -1,3 +1,4 @@
+#include "elecrow_rotary.h"
 #include <Arduino.h>
 #include "display_ui.h"
 #include "thumb_fetch.h"
@@ -40,7 +41,7 @@ static bool prevGcodeStateSeen[MAX_ACTIVE_PRINTERS] = { false };
 #if defined(BAT_EN) && defined(BOARD_BTN_1) && defined(BOARD_BTN_3)
 static unsigned long boardShutdownHoldStart = 0;
 #endif
-#if defined(BOARD_BTN_1)
+#if defined(BOARD_BTN_1) || defined(BOARD_IS_ELECROW_ROTARY_21)
 static bool lastBoardBtn = false;
 static bool boardBtnStable = false;
 static unsigned long boardBtnChangeMs = 0;
@@ -176,8 +177,12 @@ static void cycleDisplayedPrinterFromButton() {
 }
 
 static bool wasBoardButtonPressed() {
-#if defined(BOARD_BTN_1)
-  bool raw = (digitalRead(BOARD_BTN_1) == LOW);
+#if defined(BOARD_BTN_1) || defined(BOARD_IS_ELECROW_ROTARY_21)
+#if defined(BOARD_IS_ELECROW_ROTARY_21)
+  const bool raw = elecrowButtonDown();
+#else
+  const bool raw = digitalRead(BOARD_BTN_1) == LOW;
+#endif
   if (raw != lastBoardBtn) {
     boardBtnChangeMs = millis();
     lastBoardBtn = raw;
@@ -198,7 +203,7 @@ static bool wasBoardButtonPressed() {
 }
 
 static bool isBoardButtonHeld() {
-#if defined(BOARD_BTN_1)
+#if defined(BOARD_BTN_1) || defined(BOARD_IS_ELECROW_ROTARY_21)
   return boardBtnStable;
 #else
   return false;
@@ -206,7 +211,7 @@ static bool isBoardButtonHeld() {
 }
 
 static uint32_t boardButtonHoldDurationMs() {
-#if defined(BOARD_BTN_1)
+#if defined(BOARD_BTN_1) || defined(BOARD_IS_ELECROW_ROTARY_21)
   if (!boardBtnStable || boardBtnPressStartMs == 0) return 0;
   return (uint32_t)(millis() - boardBtnPressStartMs);
 #else
@@ -1916,6 +1921,9 @@ void setup() {
   pinMode(BAT_EN, OUTPUT);
   digitalWrite(BAT_EN, HIGH);
 #endif
+#if defined(BOARD_IS_ELECROW_ROTARY_21)
+  elecrowInitEncoder();
+#endif
 #if defined(BOARD_BTN_1)
   pinMode(BOARD_BTN_1, INPUT_PULLUP);
 #endif
@@ -1948,6 +1956,13 @@ void loop() {
   ssdpTick();  // closes SSDP scan sockets when the window elapses (no-op otherwise)
   handleBoardPowerOff();
   handleWakeButton();
+#if defined(BOARD_IS_ELECROW_ROTARY_21)
+  const int steps = elecrowTakeSteps();
+  if (steps != 0 && !isNightBlackout() && !isSleepStickyScreen(getScreenState())) {
+    brightness = constrain(static_cast<int>(brightness) - steps * 12, 12, 255);
+    setBacklight(getEffectiveBrightness());
+  }
+#endif
 
   if (isWiFiConnected() && !isAPMode()) {
     updateDisplayedPrinterScreenState();

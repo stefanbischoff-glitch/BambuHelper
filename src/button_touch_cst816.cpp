@@ -34,8 +34,10 @@ void touchInit() {
   digitalWrite(CST816_RST, HIGH);
   delay(50);  // wait for controller to boot after reset
 #endif
+#if !defined(BOARD_IS_ELECROW_ROTARY_21)
   Wire.begin(CST816_SDA, CST816_SCL);
   Wire.setClock(400000);
+#endif
   busReady = true;
   if (cst816Probe()) {
     uint8_t touchNum = 0;
@@ -75,6 +77,10 @@ TouchPoll touchPoll() {
   TouchPoll tp = {TouchEvent::None, down, down};
   tp.x = (int16_t)(((b[1] & 0x0F) << 8) | b[2]);
   tp.y = (int16_t)(((b[3] & 0x0F) << 8) | b[4]);
+#if defined(BOARD_IS_ELECROW_ROTARY_21)
+  tp.x = constrain(tp.x, 0, 479);
+  tp.y = constrain(tp.y - 20, 0, 479);
+#endif
   return tp;
 }
 
