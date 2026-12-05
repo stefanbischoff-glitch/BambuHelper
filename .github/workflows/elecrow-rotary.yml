@@ -35,4 +35,5 @@ jobs:
           path: |
             BambuHelper-ELECROW-Rotary-2.1-V1.1-Full.bin
             SHA256SUMS.txt
+            boards/elecrow_rotary_21_v11-macos.md
           if-no-files-found: error
